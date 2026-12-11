@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Absensi Siswa Online</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-color: #f4f6f9;
+      padding-bottom: 40px;
+    }
+    .card {
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    }
+    .status-choice label {
+      font-size: 0.95rem;
+      padding: 10px 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- FORM LOGIN SISWA -->
+  <div id="loginSection" class="container mt-5" style="max-width: 420px;">
+    <div class="card p-4">
+      <h4 class="fw-bold text-primary text-center mb-1">🎓 Login Absensi Siswa</h4>
+      <p class="text-muted small text-center mb-4">
+        Masuk menggunakan NIS dan password untuk mencatat kehadiran hari ini.
+      </p>
+
+      <div class="mb-3">
+        <label for="nisInput" class="form-label fw-semibold">NIS</label>
+        <input
+          type="text"
+          id="nisInput"
+          class="form-control"
+          placeholder="Contoh: 101"
+          autocapitalize="none"
+          autocorrect="off"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="mb-3">
+        <label for="passwordInput" class="form-label fw-semibold">Password</label>
+        <input
+          type="password"
+          id="passwordInput"
+          class="form-control"
+          placeholder="Masukkan password"
+          autocapitalize="none"
+          autocorrect="off"
+          autocomplete="off"
+          onkeydown="if (event.key === 'Enter') { event.preventDefault(); prosesLogin(); }"
+        />
+      </div>
+
+      <div id="loginError" class="alert alert-danger py-2 small d-none"></div>
+
+      <button type="button" id="btnLogin" class="btn btn-primary w-100 py-2 fw-bold" onclick="prosesLogin()">
+        Masuk
+      </button>
+    </div>
+  </div>
+
+  <!-- HALAMAN ABSENSI SISWA -->
+  <div id="absenSection" class="container mt-4 d-none" style="max-width: 520px;">
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+        <div>
+          <h5 class="fw-bold text-primary mb-1">📋 Form Absensi Siswa</h5>
+          <div class="fw-semibold" id="infoNama"></div>
+          <small class="text-muted">
+            NIS: <span id="infoNis"></span> | Kelas: <span id="infoKelas"></span>
+          </small>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="logoutSiswa()">
+          Keluar
+        </button>
+      </div>
+
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <small class="text-muted d-block">Tanggal Absensi</small>
+          <span class="fw-bold" id="infoTanggal"></span>
+        </div>
+        <div class="col-6 text-end">
+          <small class="text-muted d-block">Jam Operasional</small>
+          <span class="fw-bold text-primary" id="infoJamOperasional">-</span>
+        </div>
+      </div>
+
+      <!-- SUDAH ABSEN HARI INI -->
+      <div id="sudahAbsenBox" class="alert alert-success d-none">
+        <div class="fw-bold mb-1">✅ Absensi Hari Ini Sudah Tercatat</div>
+        <div class="small">Anda hanya diperbolehkan melakukan absensi <strong>1 kali</strong> per hari.</div>
+      </div>
+
+      <!-- DI LUAR JAM BUKA / TUTUP -->
+      <div id="luarJamBox" class="alert alert-warning d-none">
+        <div class="fw-bold mb-1">⏰ Absensi Di Luar Jam Operasional</div>
+        <div class="small" id="alasanLuarJam"></div>
+      </div>
+
+      <!-- FORM PILIH STATUS -->
+      <div id="formAbsenBox" class="d-none">
+        <label class="form-label fw-semibold d-block mb-2">Pilih Status Kehadiran</label>
+        <div class="row g-2 status-choice mb-3">
+          <div class="col-6">
+            <input type="radio" class="btn-check" name="statusSiswa" id="stHadir" value="Hadir" checked />
+            <label class="btn btn-outline-success w-100 fw-semibold" for="stHadir">Hadir</label>
+          </div>
+          <div class="col-6">
+            <input type="radio" class="btn-check" name="statusSiswa" id="stSakit" value="Sakit" />
+            <label class="btn btn-outline-warning w-100 fw-semibold" for="stSakit">Sakit</label>
+          </div>
+          <div class="col-6">
+            <input type="radio" class="btn-check" name="statusSiswa" id="stIzin" value="Izin" />
+            <label class="btn btn-outline-info w-100 fw-semibold" for="stIzin">Izin</label>
+          </div>
+          <div class="col-6">
+            <input type="radio" class="btn-check" name="statusSiswa" id="stAlpa" value="Alpa" />
+            <label class="btn btn-outline-danger w-100 fw-semibold" for="stAlpa">Alpa</label>
+          </div>
+        </div>
+
+        <div id="absenFeedback" class="alert d-none py-2 small"></div>
+
+        <button type="button" id="btnKirimAbsen" class="btn btn-primary w-100 py-2 fw-bold" onclick="kirimAbsensi()">
+          Kirim Absensi (1x per Hari)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // GANTI NILAI DI BAWAH INI DENGAN KREDENSIAL PROYEK SUPABASE ANDA
+    const SUPABASE_URL = "https://zocdtetwoufzwmjfgqmc.supabase.co/rest/v1/";
+    const SUPABASE_ANON_KEY = "sb_publishable_uwjL9rAG5mvht76EYy0Lhg_vVlEiOeC";
+
+    // ATUR JAM BUKA & TUTUP ABSENSI (FORMAT HH:MM:SS, WIB)
+    const JAM_BUKA = "06:30:00";
+    const JAM_TUTUP = "07:00:00";
+
+    const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let sesiNis = "";
+    let sesiPassword = "";
+
+    async function prosesLogin() {
+      const nis = document.getElementById("nisInput").value.trim();
+      const pass = document.getElementById("passwordInput").value;
+      const errBox = document.getElementById("loginError");
+      const btn = document.getElementById("btnLogin");
+
+      if (!nis || !pass) {
+        errBox.innerText = "NIS dan password wajib diisi.";
+        errBox.classList.remove("d-none");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerText = "Memeriksa...";
+      errBox.classList.add("d-none");
+
+      try {
+        const { data, error } = await sbClient.rpc("login_siswa_absensi", {
+          p_nis: nis,
+          p_password: pass,
+          p_jam_buka: JAM_BUKA,
+          p_jam_tutup: JAM_TUTUP
+        });
+
+        btn.disabled = false;
+        btn.innerText = "Masuk";
+
+        if (error) {
+          errBox.innerText = "Gagal terhubung ke server: " + error.message;
+          errBox.classList.remove("d-none");
+          return;
+        }
+
+        if (!data || !data.valid) {
+          errBox.innerText = (data && data.message) ? data.message : "Login gagal.";
+          errBox.classList.remove("d-none");
+          return;
+        }
+
+        sesiNis = data.siswa.nis;
+        sesiPassword = pass;
+
+        const w = data.waktu_absen || {};
+        document.getElementById("infoNama").innerText = data.siswa.nama;
+        document.getElementById("infoNis").innerText = data.siswa.nis;
+        document.getElementById("infoKelas").innerText = data.siswa.kelas;
+        document.getElementById("infoTanggal").innerText = data.tanggal_hari_ini;
+        document.getElementById("infoJamOperasional").innerText =
+          (w.jam_buka && w.jam_tutup) ? `${w.jam_buka} - ${w.jam_tutup} WIB` : "-";
+        document.getElementById("absenFeedback").classList.add("d-none");
+
+        perbaruiTampilanAkses(Boolean(data.sudah_absen_hari_ini), w);
+
+        document.getElementById("loginSection").classList.add("d-none");
+        document.getElementById("absenSection").classList.remove("d-none");
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerText = "Masuk";
+        errBox.innerText = "Terjadi kesalahan: " + err.message;
+        errBox.classList.remove("d-none");
+      }
+    }
+
+    function perbaruiTampilanAkses(sudahAbsen, waktuAbsen) {
+      const sudahBox = document.getElementById("sudahAbsenBox");
+      const luarJamBox = document.getElementById("luarJamBox");
+      const formBox = document.getElementById("formAbsenBox");
+      const alasanEl = document.getElementById("alasanLuarJam");
+
+      sudahBox.classList.add("d-none");
+      luarJamBox.classList.add("d-none");
+      formBox.classList.add("d-none");
+
+      if (sudahAbsen) {
+        sudahBox.classList.remove("d-none");
+        return;
+      }
+
+      if (waktuAbsen && waktuAbsen.terbuka === false) {
+        alasanEl.innerText = waktuAbsen.alasan || "Absensi sedang ditutup.";
+        luarJamBox.classList.remove("d-none");
+        return;
+      }
+
+      formBox.classList.remove("d-none");
+      document.getElementById("btnKirimAbsen").disabled = false;
+    }
+
+    async function kirimAbsensi() {
+      const dipilih = document.querySelector('input[name="statusSiswa"]:checked');
+      const status = dipilih ? dipilih.value : "Hadir";
+      const btn = document.getElementById("btnKirimAbsen");
+      const fb = document.getElementById("absenFeedback");
+
+      btn.disabled = true;
+      btn.innerText = "Menyimpan...";
+      fb.classList.add("d-none");
+
+      try {
+        const { data, error } = await sbClient.rpc("simpan_absensi_siswa", {
+          p_nis: sesiNis,
+          p_password: sesiPassword,
+          p_status: status,
+          p_jam_buka: JAM_BUKA,
+          p_jam_tutup: JAM_TUTUP
+        });
+
+        btn.innerText = "Kirim Absensi (1x per Hari)";
+
+        if (error) {
+          btn.disabled = false;
+          fb.className = "alert alert-danger py-2 small";
+          fb.innerText = "Gagal menyimpan: " + error.message;
+          fb.classList.remove("d-none");
+          return;
+        }
+
+        if (data && data.success) {
+          perbaruiTampilanAkses(true, { terbuka: true });
+          fb.className = "alert alert-success py-2 small";
+          fb.innerText = data.message;
+          fb.classList.remove("d-none");
+        } else if (data && data.already_done) {
+          perbaruiTampilanAkses(true, { terbuka: true });
+          fb.className = "alert alert-warning py-2 small";
+          fb.innerText = data.message;
+          fb.classList.remove("d-none");
+        } else if (data && data.outside_window) {
+          perbaruiTampilanAkses(false, { terbuka: false, alasan: data.message });
+        } else {
+          btn.disabled = false;
+          fb.className = "alert alert-danger py-2 small";
+          fb.innerText = (data && data.message) ? data.message : "Gagal menyimpan absensi.";
+          fb.classList.remove("d-none");
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerText = "Kirim Absensi (1x per Hari)";
+        fb.className = "alert alert-danger py-2 small";
+        fb.innerText = "Terjadi kesalahan: " + err.message;
+        fb.classList.remove("d-none");
+      }
+    }
+
+    function logoutSiswa() {
+      sesiNis = "";
+      sesiPassword = "";
+      document.getElementById("passwordInput").value = "";
+      document.getElementById("absenSection").classList.add("d-none");
+      document.getElementById("loginSection").classList.remove("d-none");
+    }
+  </script>
+</body>
+</html>
